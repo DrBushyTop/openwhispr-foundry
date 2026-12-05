@@ -98,10 +98,10 @@ index f60c8f461..e286e6a13 100644
            screenContext
 diff --git a/src/helpers/mobileDictation.js b/src/helpers/mobileDictation.js
 new file mode 100644
-index 000000000..335cf0662
+index 000000000..f1d19cd5f
 --- /dev/null
 +++ b/src/helpers/mobileDictation.js
-@@ -0,0 +1,295 @@
+@@ -0,0 +1,301 @@
 +// Dictation for a phone: audio comes in over HTTP, goes through the same
 +// transcription and cleanup pipeline as a hotkey dictation, and the text goes
 +// back in the response instead of being pasted.
@@ -129,6 +129,8 @@ index 000000000..335cf0662
 +const MAX_JSON_BYTES = 256 * 1024;
 +const MAX_WORD_LENGTH = 100;
 +const RENDERER_TIMEOUT_MS = 120 * 1000;
++// A summary is instant, so a window that takes this long isn't listening.
++const SUMMARY_TIMEOUT_MS = 5 * 1000;
 +
 +function getConfigPath() {
 +  return path.join(os.homedir(), ".openwhispr", "mobile-dictation.json");
@@ -288,7 +290,9 @@ index 000000000..335cf0662
 +
 +    const { pathname } = new URL(req.url || "/", `http://${HOST}`);
 +    if (req.method === "GET" && pathname === "/v1/health") {
-+      sendJson(res, 200, await this._enqueue("summary"));
++      // Not queued: it only reads settings, and a health check shouldn't wait
++      // for a dictation, or hold up the ones behind it if nothing answers.
++      sendJson(res, 200, await this._ask("summary", {}, SUMMARY_TIMEOUT_MS));
 +      return;
 +    }
 +    if (req.method === "POST" && pathname === "/v1/dictate") {
@@ -379,9 +383,11 @@ index 000000000..335cf0662
 +    return run;
 +  }
 +
-+  _ask(kind, payload) {
++  _ask(kind, payload, timeoutMs = RENDERER_TIMEOUT_MS) {
 +    const win = this.windowManager?.mainWindow;
-+    if (!win || win.isDestroyed()) {
++    // A crashed or loading window drops messages without an error, so the
++    // request would wait out its whole timeout.
++    if (!win || win.isDestroyed() || win.webContents.isCrashed() || win.webContents.isLoading()) {
 +      return Promise.reject(httpError(503, "OpenWhispr's dictation window isn't running"));
 +    }
 +    const id = crypto.randomUUID();
@@ -389,7 +395,7 @@ index 000000000..335cf0662
 +      const timer = setTimeout(() => {
 +        this.pending.delete(id);
 +        reject(httpError(504, "OpenWhispr didn't answer in time"));
-+      }, RENDERER_TIMEOUT_MS);
++      }, timeoutMs);
 +      this.pending.set(id, { resolve, reject, timer, sender: win.webContents });
 +      win.webContents.send("mobile-dictation-request", { id, kind, ...payload });
 +    });
@@ -397,6 +403,31 @@ index 000000000..335cf0662
 +}
 +
 +module.exports = MobileDictationServer;
+diff --git a/src/helpers/windowManager.js b/src/helpers/windowManager.js
+index fa7998b0c..d0ef41a0e 100644
+--- a/src/helpers/windowManager.js
++++ b/src/helpers/windowManager.js
+@@ -192,6 +192,20 @@ class WindowManager {
+       this._notifyMainWindowHorizontalDirection();
+     });
+ 
++    // Upstream only reloads the control panel. This window does every dictation,
++    // so without a reload they all fail silently until the app is restarted.
++    this.mainWindow.webContents.on("render-process-gone", (_event, details) => {
++      if (details.reason === "clean-exit") return;
++      debugLogger.error(
++        "Dictation panel renderer process gone",
++        { reason: details.reason, exitCode: details.exitCode },
++        "window"
++      );
++      setTimeout(() => {
++        if (this.mainWindow && !this.mainWindow.isDestroyed()) this.loadMainWindow();
++      }, 1000);
++    });
++
+     await this.loadMainWindow();
+     await this.initializeHotkey();
+     this.dragManager.setTargetWindow(this.mainWindow);
 diff --git a/src/hooks/useMobileDictation.js b/src/hooks/useMobileDictation.js
 new file mode 100644
 index 000000000..efab0cb21

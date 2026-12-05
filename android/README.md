@@ -107,7 +107,7 @@ When a dictation isn't sent, a short message shows over the screen, and a **Dict
 
 **"Server answered 502" in the connection test, or on a dictation.** Tailscale reached the Mac, but nothing listens behind it: OpenWhispr Patched isn't open, for example after a restart without `install-launchagent.sh`, or it was already running when you created the config file. Open or restart it.
 
-**"OpenWhispr's dictation window isn't running".** The app is starting up or stuck. Wait a moment, or restart it.
+**"OpenWhispr's dictation window isn't running".** The app is starting up, or its dictation window crashed and is reloading. Wait a moment and try again. If it stays, restart the app.
 
 **"You left the text field, so nothing was typed."** The field the dictation started in wasn't focused any more when the text came back, or the app is no longer one the mic may type into. Tap into the field and tap the orange button to send the recording again.
 

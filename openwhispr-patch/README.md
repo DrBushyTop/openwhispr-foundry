@@ -170,9 +170,11 @@ The app listens on 127.0.0.1 only, so only Tailscale Serve (or something else on
 
 The dictionary requests write to OpenWhispr's database directly, like its CLI bridge, and tell the app's windows, so the next dictation and the Settings page see the change. Changes sync to OpenWhispr's cloud the same way as desktop auto-learn ones.
 
-Errors come back as `{"error": "..."}` with 400 for a malformed request, 401 for a wrong token, 413 for too much audio, 415 for a non-audio body, 502 when transcription fails, 503 when the dictation window isn't running, and 504 after two minutes without an answer.
+Errors come back as `{"error": "..."}` with 400 for a malformed request, 401 for a wrong token, 413 for too much audio, 415 for a non-audio body, 502 when transcription fails, 503 when the dictation window isn't running, has crashed or is still loading, and 504 when it doesn't answer: after five seconds for `/v1/health`, two minutes for a dictation.
 
-Dictations run one at a time. The main process (`src/helpers/mobileDictation.js`) passes the audio to the dictation window, where `src/hooks/useMobileDictation.js` runs it through a separate `AudioManager`, so a phone dictation never interrupts one on the Mac. The agent route is off for these: a dictation that starts with the agent's name is cleaned up like any other, rather than sent to the agent.
+Dictations run one at a time, and `/v1/health` doesn't wait for them. The main process (`src/helpers/mobileDictation.js`) passes the audio to the dictation window, where `src/hooks/useMobileDictation.js` runs it through a separate `AudioManager`, so a phone dictation never interrupts one on the Mac. The agent route is off for these: a dictation that starts with the agent's name is cleaned up like any other, rather than sent to the agent.
+
+The patch also reloads the dictation window if its renderer dies. Upstream only does that for the control panel, so a killed renderer left the app looking fine while hotkey and phone dictation both failed until a restart. A stray `pkill` from an unrelated job did exactly that on M1: on macOS, `pkill -f <pattern> -U 501` stops reading options at the pattern, so `-U` and `501` count as more patterns, and `-U` matches the `--lang=en-US` flag of every Electron renderer and utility process.
 
 Tested from M4 over Tailscale to the build on M1: a 5-second clip came back cleaned up in 3.3 seconds (1.7 s speech-to-text with LLM Speech, 1.5 s cleanup with gpt-5.4-mini).
 
