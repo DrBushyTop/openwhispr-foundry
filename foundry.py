@@ -40,6 +40,9 @@ load_config(os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.env
 # to use whatever tenant `az login` picked.
 TENANT_ID = os.environ.get("FOUNDRY_TENANT_ID", "7135bcf1-5a12-4e82-ad41-c263afa243e8")
 TOKEN_RESOURCE = "https://cognitiveservices.azure.com"
+# az CLI folder for the shim's own login (AZURE_CONFIG_DIR), so `az login` as
+# another account in your shell doesn't break it. Empty shares ~/.azure.
+AZ_CONFIG_DIR = os.path.expanduser(os.environ.get("FOUNDRY_AZ_CONFIG_DIR", ""))
 UPSTREAM_TIMEOUT_S = 120
 # Azure closed idle connections somewhere between 90s and 180s in testing, so
 # older ones are dropped instead of tried. A stale one fails instantly anyway.
@@ -51,6 +54,13 @@ def log(msg: str) -> None:
 
 
 # ---------------------------------------------------------------- auth
+
+def az_login_command() -> str:
+    """The `az login` that gives the shim a token, for error messages."""
+    prefix = f"AZURE_CONFIG_DIR={AZ_CONFIG_DIR} " if AZ_CONFIG_DIR else ""
+    tenant = f" --tenant {TENANT_ID}" if TENANT_ID else ""
+    return f"{prefix}az login{tenant}"
+
 
 class AzCliToken:
     """Caches an az CLI access token until 5 minutes before it expires."""
@@ -70,6 +80,7 @@ class AzCliToken:
                  "--resource", TOKEN_RESOURCE,
                  "--query", "{t:accessToken,e:expires_on}", "-o", "json"],
                 check=True, capture_output=True, text=True,
+                env={**os.environ, "AZURE_CONFIG_DIR": AZ_CONFIG_DIR} if AZ_CONFIG_DIR else None,
             )
             data = json.loads(out.stdout)
             self._token = data["t"]

@@ -36,7 +36,7 @@ import chat
 import realtime
 import stt
 import websocket
-from foundry import TENANT_ID, TOKEN, UpstreamError, log
+from foundry import AZ_CONFIG_DIR, TENANT_ID, TOKEN, UpstreamError, az_login_command, log
 
 HOST = os.environ.get("SHIM_HOST", "127.0.0.1")
 PORT = int(os.environ.get("SHIM_PORT", "9447"))  # "WHIS" on a phone keypad
@@ -245,7 +245,7 @@ class ShimHandler(BaseHTTPRequestHandler):
         except FileNotFoundError as exc:
             self._send_json(500, {"error": f"{exc.filename or 'ffmpeg/az'} not found on PATH"})
         except subprocess.CalledProcessError as exc:
-            what = "az CLI token fetch failed (run `az login`)" if exc.cmd and exc.cmd[0] == "az" \
+            what = f"az CLI token fetch failed (run `{az_login_command()}`)" if exc.cmd and exc.cmd[0] == "az" \
                 else "ffmpeg failed to transcode audio"
             log(f"error: {what}: {getattr(exc, 'stderr', '')}")
             self._send_json(500, {"error": what})
@@ -261,7 +261,8 @@ class ShimHandler(BaseHTTPRequestHandler):
 def main() -> None:
     server = ThreadingHTTPServer((HOST, PORT), ShimHandler)
     server.daemon_threads = True
-    log(f"Foundry shim on http://localhost:{PORT} (tenant {TENANT_ID or 'az default'})")
+    log(f"Foundry shim on http://localhost:{PORT} (tenant {TENANT_ID or 'az default'}, "
+        f"az config {AZ_CONFIG_DIR or '~/.azure'})")
     log(f"  stt mai-transcribe-2 -> {stt.MAI_ENDPOINT} (style={stt.MAI_STYLE})")
     log(f"  stt llm-speech       -> {stt.LLM_SPEECH_ENDPOINT}")
     log(f"  stt default model: {stt.DEFAULT_STT_MODEL}")
@@ -271,8 +272,7 @@ def main() -> None:
         TOKEN.get()  # fail fast if az isn't logged in to the tenant
         log("  az CLI token: ok")
     except Exception as exc:
-        login = f"az login --tenant {TENANT_ID}" if TENANT_ID else "az login"
-        log(f"  az CLI token: FAILED ({exc}). Run: {login}")
+        log(f"  az CLI token: FAILED ({exc}). Run: {az_login_command()}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

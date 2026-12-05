@@ -51,6 +51,15 @@ az login --tenant 7135bcf1-5a12-4e82-ad41-c263afa243e8
 
 Use your own tenant ID if you're on your own resources.
 
+The shim uses this login, so if you later `az login` as another account, for another tenant, it stops working. To keep a separate login just for the shim, sign in with its own az folder instead, and set the same folder in `config.env` (step 2):
+
+```sh
+AZURE_CONFIG_DIR=~/.azure-openwhispr az login --tenant 7135bcf1-5a12-4e82-ad41-c263afa243e8
+echo 'FOUNDRY_AZ_CONFIG_DIR=~/.azure-openwhispr' >> config.env
+```
+
+Add `--use-device-code` to the `az login` on a Mac you reach over SSH. The login stays valid while the shim uses it, and expires after about 90 days unused.
+
 ### 2. Point the shim at your resources
 
 The defaults point at my Azure resources. To use yours, copy the example config and fill in your tenant, resource URLs and deployment names:
@@ -139,7 +148,7 @@ For meetings, the shim sends your OpenWhispr dictionary and the note's participa
 
 ## Troubleshooting
 
-**`az CLI token fetch failed` in the log.** Your az login expired. Run the `az login` from step 1 again. The shim picks up the new login on the next request, no restart needed.
+**`az CLI token fetch failed` in the log.** The shim's az login expired, or, without `FOUNDRY_AZ_CONFIG_DIR`, you signed in as another account since. Run the `az login` the log line names; it includes the shim's az folder if it has one. The shim picks up the new login on the next request, no restart needed. On the phone this shows as a server error on every dictation.
 
 **Prompt Studio's Test button says "Custom endpoint base URL missing".** The test checks the Custom provider's URL instead of the self-hosted one. Ignore it, dictate for real and look for a `chat` line in the log.
 

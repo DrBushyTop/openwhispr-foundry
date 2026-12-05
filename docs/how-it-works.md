@@ -126,7 +126,7 @@ gpt-6-sol is for note formatting. On a 40s test transcript it took 2.5s without 
 
 ## Auth
 
-The shim runs `az account get-access-token --tenant <FOUNDRY_TENANT_ID> --resource https://cognitiveservices.azure.com` and caches the token until 5 minutes before expiry. With `FOUNDRY_TENANT_ID` set to an empty value it leaves out `--tenant` and uses az's current tenant. One token covers Speech and Azure OpenAI. Your az user needs a data-plane role on both resources. The subscription-level Foundry User role covers it.
+The shim runs `az account get-access-token --tenant <FOUNDRY_TENANT_ID> --resource https://cognitiveservices.azure.com` and caches the token until 5 minutes before expiry. With `FOUNDRY_TENANT_ID` set to an empty value it leaves out `--tenant` and uses az's current tenant. With `FOUNDRY_AZ_CONFIG_DIR` set, it runs az with `AZURE_CONFIG_DIR` pointing there, so the shim has its own login and token cache, apart from the `~/.azure` your shell uses. One token covers Speech and Azure OpenAI. Your az user needs a data-plane role on both resources. The subscription-level Foundry User role covers it.
 
 ## Configuration
 
