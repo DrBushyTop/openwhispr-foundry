@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 
 // The upload key for Play stays outside the repo. release.sh explains the file.
@@ -51,5 +50,5 @@ android {
 dependencies {
     testImplementation("junit:junit:4.13.2")
     // Android's org.json is a stub in local unit tests.
-    testImplementation("org.json:json:20250517")
+    testImplementation("org.json:json:20260814")
 }
